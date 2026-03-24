@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Tetris Ciberpunk</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body {
+      background: #0d0d0d;
+      color: #00fff7;
+      font-family: 'Courier New', monospace;
+      text-align: center;
+    }
+    #game {
+      margin: auto;
+      background: #111;
+      border: 2px solid #0ff;
+      display: grid;
+      grid-template-rows: repeat(20, 20px);
+      grid-template-columns: repeat(10, 20px);
+      width: 200px;
+      height: 400px;
+    }
+    .cell {
+      border: 1px solid #222;
+    }
+    .hud {
+      margin-top: 15px;
+    }
+    .btn-cyber {
+      background: #222;
+      color: #0ff;
+      border: 1px solid #0ff;
+      margin: 2px;
+    }
+    .btn-cyber:active {
+      background: #0ff;
+      color: #000;
+    }
+  </style>
+</head>
+<body>
+  <div class="container py-4">
+    <h1 class="text-glow">TETRIS <i class="fa-solid fa-bolt"></i></h1>
+    <div id="game"></div>
+    <div class="hud row mt-3">
+      <div class="col">
+        <p>Puntaje: <span id="score">0</span></p>
+      </div>
+      <div class="col">
+        <p>Tiempo: <span id="timer">60</span>s</p>
+      </div>
+      <div class="col">
+        <p>Dificultad: 
+          <select id="difficulty" class="form-select form-select-sm bg-dark text-light">
+            <option value="1000">Normal</option>
+            <option value="700">Rápido</option>
+            <option value="400">Experto</option>
+          </select>
+        </p>
+      </div>
+    </div>
+    <!-- Controles táctiles -->
+    <div class="mt-3">
+      <button class="btn btn-cyber" onclick="move(-1)">⬅️</button>
+      <button class="btn btn-cyber" onclick="rotate()">🔄</button>
+      <button class="btn btn-cyber" onclick="move(1)">➡️</button>
+      <button class="btn btn-cyber" onclick="drop()">⬇️</button>
+    </div>
+  </div>
+
+<script>
+const rows = 20, cols = 10;
+const board = Array.from({length: rows}, () => Array(cols).fill(0));
+const colors = ["#ff004c","#00fff7","#ffea00","#ff00ff","#00ff00","#ff6600","#0099ff"];
+const pieces = [
+  [[1,1,1,1]], // línea
+  [[1,1],[1,1]], // cuadrado
+  [[1,1,1],[0,1,0]], // T
+  [[1,1,1],[1,0,0]], // L
+  [[1,1,1],[0,0,1]], // J
+  [[1,1,0],[0,1,1]], // Z
+  [[0,1,1],[1,1,0]]  // S
+];
+let current, pos, score=0, timer=60, interval, tick=1000;
+
+const gameDiv = document.getElementById("game");
+function drawBoard(){
+  gameDiv.innerHTML="";
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const cell=document.createElement("div");
+      cell.className="cell";
+      if(board[r][c]) cell.style.background=board[r][c];
+      gameDiv.appendChild(cell);
+    }
+  }
+  drawPiece();
+}
+function newPiece(){
+  const idx=Math.floor(Math.random()*pieces.length);
+  current=pieces[idx];
+  pos={x:3,y:0};
+  current.color=colors[idx];
+}
+function drawPiece(){
+  current.forEach((row,y)=>{
+    row.forEach((val,x)=>{
+      if(val){
+        const cell=gameDiv.children[(pos.y+y)*cols+(pos.x+x)];
+        if(cell) cell.style.background=current.color;
+      }
+    });
+  });
+}
+function move(dir){
+  pos.x+=dir;
+  if(collide()) pos.x-=dir;
+  drawBoard();
+}
+function rotate(){
+  const rotated=current[0].map((_,i)=>current.map(r=>r[i])).reverse();
+  const old=current;
+  current=rotated;
+  if(collide()) current=old;
+  drawBoard();
+}
+function drop(){
+  pos.y++;
+  if(collide()){
+    pos.y--;
+    merge();
+    clearLines();
+    newPiece();
+  }
+  drawBoard();
+}
+function collide(){
+  return current.some((row,y)=>
+    row.some((val,x)=>
+      val && (pos.y+y>=rows || pos.x+x<0 || pos.x+x>=cols || board[pos.y+y][pos.x+x])
+    )
+  );
+}
+function merge(){
+  current.forEach((row,y)=>{
+    row.forEach((val,x)=>{
+      if(val) board[pos.y+y][pos.x+x]=current.color;
+    });
+  });
+}
+function clearLines(){
+  for(let r=rows-1;r>=0;r--){
+    if(board[r].every(cell=>cell)){
+      board.splice(r,1);
+      board.unshift(Array(cols).fill(0));
+      score+=100;
+      document.getElementById("score").textContent=score;
+    }
+  }
+}
+function gameLoop(){
+  drop();
+}
+function startGame(){
+  newPiece();
+  drawBoard();
+  interval=setInterval(gameLoop,tick);
+  const timerInt=setInterval(()=>{
+    timer--;
+    document.getElementById("timer").textContent=timer;
+    if(timer<=0){
+      clearInterval(interval);
+      clearInterval(timerInt);
+      alert("Tiempo terminado! Puntaje: "+score);
+    }
+  },1000);
+}
+document.getElementById("difficulty").addEventListener("change",e=>{
+  tick=parseInt(e.target.value);
+  clearInterval(interval);
+  interval=setInterval(gameLoop,tick);
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowLeft") move(-1);
+  if(e.key==="ArrowRight") move(1);
+  if(e.key==="ArrowDown") drop();
+  if(e.key==="z"||e.key==="x") rotate();
+  if(e.key===" ") {while(!collide()){pos.y++;} drop();}
+});
+gameDiv.addEventListener("click",rotate);
+gameDiv.addEventListener("mousedown",e=>{startX=e.clientX;});
+gameDiv.addEventListener("mouseup",e=>{
+  if(e.clientX<startX) move(-1);
+  else if(e.clientX>startX) move(1);
+});
+startGame();
+</script>
+</body>
+</html>
